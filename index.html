@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Teclado Mágico Inclusivo</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background-color: #87CEEB;
+            transition: background-color 0.3s ease;
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            /* Prevenir selección de texto y zoom táctil accidental */
+            touch-action: manipulation;
+            -webkit-user-select: none;
+            user-select: none;
+        }
+
+        /* PANTALLA DE INICIO (Para desbloquear audio en móviles) */
+        #pantalla-inicio {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        #btn-comenzar {
+            padding: 20px 40px;
+            font-size: 30px;
+            border-radius: 20px;
+            background-color: #33FF57;
+            color: #000;
+            border: none;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 10px 20px rgba(0,0,0,0.3);
+            animation: latido 1.5s infinite;
+        }
+
+        @keyframes latido {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        /* ZONA VISUAL (Arriba) */
+        #zona-visual {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        #contenedor-letra {
+            font-size: 35vh; /* Ajustable al alto de la pantalla */
+            font-weight: bold;
+            color: white;
+            text-shadow: 4px 4px 15px rgba(0, 0, 0, 0.4);
+            text-transform: uppercase;
+        }
+
+        @keyframes pop {
+            0% { transform: scale(0.5); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* TECLADO VIRTUAL (Abajo) */
+        #zona-teclado {
+            height: 45vh; /* Ocupa casi la mitad inferior */
+            background-color: rgba(255, 255, 255, 0.2);
+            padding: 10px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-content: center;
+            gap: 8px;
+            border-top: 5px solid rgba(255,255,255,0.4);
+            border-radius: 30px 30px 0 0;
+            overflow-y: auto;
+        }
+
+        .tecla-virtual {
+            width: 12vw;
+            height: 12vw;
+            max-width: 70px;
+            max-height: 70px;
+            min-width: 45px;
+            min-height: 45px;
+            background-color: white;
+            border: 3px solid rgba(0,0,0,0.1);
+            border-radius: 15px;
+            font-size: 24px;
+            font-weight: bold;
+            color: #333;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.2);
+            transition: transform 0.1s;
+        }
+
+        .tecla-virtual:active {
+            transform: scale(0.9);
+            box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+        }
+
+        /* Teclas especiales destacadas */
+        .tecla-accion {
+            background-color: #FFD133;
+            font-size: 28px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="pantalla-inicio">
+        <button id="btn-comenzar">¡Tocar para Empezar!</button>
+    </div>
+
+    <div id="zona-visual">
+        <div id="contenedor-letra">?</div>
+    </div>
+    <div id="zona-teclado" id="teclado-virtual">
+        </div>
+
+    <script>
+        const colores = [
+            '#FF5733', '#33FF57', '#3357FF', '#FF33A8', 
+            '#FFD133', '#33FFF5', '#9D33FF', '#FF3333'
+        ];
+
+        let audioContextHabilitado = false;
+        let audioCtx;
+
+        const contenedorLetra = document.getElementById('contenedor-letra');
+        const pantallaInicio = document.getElementById('pantalla-inicio');
+        const zonaTeclado = document.getElementById('zona-teclado');
+
+        // Configuración de teclas para el teclado virtual (Orden alfabético para facilitar búsqueda)
+        const teclasA = ['A','B','C','D','E','F','G','H','I','J','K','L','M','N','Ñ','O','P','Q','R','S','T','U','V','W','X','Y','Z'];
+        const teclasAccion = [
+            { simbolo: '😊', palabra: 'feliz' },
+            { simbolo: '🐶', palabra: 'perro' },
+            { simbolo: '🚗', palabra: 'carro' }
+        ];
+
+        // 1. Inicializar Audio y ocultar pantalla de inicio
+        document.getElementById('btn-comenzar').addEventListener('click', function() {
+            // Activar contexto de audio
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            audioCtx.resume();
+            
+            // Activar síntesis de voz con un mensaje vacío
+            const msj = new SpeechSynthesisUtterance('');
+            window.speechSynthesis.speak(msj);
+
+            audioContextHabilitado = true;
+            pantallaInicio.style.display = 'none';
+        });
+
+        // 2. Generar el Teclado Virtual Dinámicamente
+        function crearTecladoVirtual() {
+            // Letras
+            teclasA.forEach(letra => {
+                let btn = document.createElement('div');
+                btn.className = 'tecla-virtual';
+                btn.innerText = letra;
+                btn.addEventListener('click', () => procesarInteraccion(letra, letra));
+                zonaTeclado.appendChild(btn);
+            });
+
+            // Teclas Especiales
+            teclasAccion.forEach(item => {
+                let btn = document.createElement('div');
+                btn.className = 'tecla-virtual tecla-accion';
+                btn.innerText = item.simbolo;
+                btn.addEventListener('click', () => procesarInteraccion(item.simbolo, item.palabra));
+                zonaTeclado.appendChild(btn);
+            });
+        }
+        crearTecladoVirtual();
+
+        // 3. Funciones de Estímulo
+        function reproducirSonidoAgradable() {
+            if (!audioContextHabilitado) return;
+            const oscillator = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            oscillator.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            oscillator.type = 'sine';
+            oscillator.frequency.setValueAtTime(523.25, audioCtx.currentTime);
+            
+            gainNode.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + 0.5);
+            
+            oscillator.start();
+            oscillator.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function pronunciarLetra(texto) {
+            if ('speechSynthesis' in window && audioContextHabilitado) {
+                window.speechSynthesis.cancel(); 
+                const mensaje = new SpeechSynthesisUtterance(texto);
+                mensaje.lang = 'es-ES';
+                mensaje.rate = 0.8; // Aún más pausado
+                mensaje.pitch = 1.2; 
+                window.speechSynthesis.speak(mensaje);
+            }
+        }
+
+        // 4. Lógica Central (Se ejecuta por teclado físico o táctil)
+        function procesarInteraccion(simboloAMostrar, palabraADecir) {
+            // Animación visual
+            contenedorLetra.innerText = simboloAMostrar;
+            contenedorLetra.style.animation = 'none';
+            contenedorLetra.offsetHeight; 
+            contenedorLetra.style.animation = 'pop 0.3s ease-in-out';
+
+            // Cambio de color
+            const colorAleatorio = colores[Math.floor(Math.random() * colores.length)];
+            document.body.style.backgroundColor = colorAleatorio;
+
+            // Estímulos
+            reproducirSonidoAgradable();
+            pronunciarLetra(palabraADecir);
+        }
+
+        // 5. Compatibilidad con Teclado Físico (Si se usa en PC)
+        document.addEventListener('keydown', function(event) {
+            // Prevenir scroll
+            if(["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].indexOf(event.code) > -1) {
+                event.preventDefault();
+            }
+
+            let tecla = event.key.toUpperCase();
+            
+            // Ignorar teclas largas (Shift, Control, etc.) a menos que sean flechas
+            if (event.key.length > 1 && !event.key.includes('Arrow')) return;
+
+            let simbolo = tecla;
+            let palabra = tecla;
+
+            if (event.key === ' ') {
+                simbolo = '😊'; palabra = 'feliz';
+            } else if (event.key === 'ArrowUp') {
+                simbolo = '⬆️'; palabra = 'arriba';
+            } else if (event.key === 'ArrowDown') {
+                simbolo = '⬇️'; palabra = 'abajo';
+            } else if (event.key === 'ArrowLeft') {
+                simbolo = '⬅️'; palabra = 'izquierda';
+            } else if (event.key === 'ArrowRight') {
+                simbolo = '➡️'; palabra = 'derecha';
+            }
+
+            procesarInteraccion(simbolo, palabra);
+        });
+    </script>
+</body>
+</html>
